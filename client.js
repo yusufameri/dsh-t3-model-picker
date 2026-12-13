@@ -319,9 +319,23 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------- availability
 
     /**
+     * Read the catalog RPC this DSH runtime exposes. 0.3.0 moved it from
+     * `session/modelCatalog` to `models/catalog`; older runtimes keep the
+     * session method, so ask for whichever the Host advertises.
+     *
+     * @param remote - the client remote service.
+     * @returns the Host's model catalog response.
+     */
+    function readCatalog(remote) {
+      return typeof remote.models?.catalog === 'function'
+        ? remote.models.catalog()
+        : remote.session.modelCatalog()
+    }
+
+    /**
      * The Host catalog's routable provider list, which is what marks a
      * provider "Unavailable" in the picker. The shared model directory does
-     * not carry it, so this reads the same `session/modelCatalog` RPC once
+     * not carry it, so this reads the same catalog RPC once
      * per Host generation and refreshes on the events that can change it.
      *
      * @param remote - the client remote service.
@@ -339,7 +353,7 @@ window.__ModuleLoader__.load({
         if (inflight !== undefined) return inflight
         publish({ status: 'loading', providers: value.providers })
         inflight = Promise.resolve()
-          .then(() => remote.session.modelCatalog())
+          .then(() => readCatalog(remote))
           .then((response) => {
             if (!response.ok) throw new Error(`${response.error.code}: ${response.error.message}`)
             publish({ status: 'ready', providers: [...response.value.routableProviders] })
@@ -1316,7 +1330,8 @@ window.__ModuleLoader__.load({
      * Required client services: the seat registry, locale, the model faces, and
      * the remote namespaces. `remote.session` is listed because
      * `modelDirectories.directoryFor` runs behind the caller-context tracker,
-     * and because this plugin reads the catalog for provider availability.
+     * and because this plugin reads the catalog for provider availability on
+     * runtimes that still serve it there.
      */
     const inject = ['slots', 'locale', 'sessions', 'modelDirectories', 'remote', 'remote.session']
 
